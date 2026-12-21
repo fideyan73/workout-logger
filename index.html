@@ -84,10 +84,17 @@
     .history-date { font-weight: 700; color: #e2e8f0; }
     .history-score { color: #38bdf8; font-weight: 700; }
     .history-detail {
-      display: none; padding: 0 14px 12px; font-size: 0.83rem; color: #cbd5e1;
-      border-top: 1px solid #334155; padding-top: 10px;
+      display: none; padding: 10px 14px 12px; font-size: 0.83rem; color: #cbd5e1;
+      border-top: 1px solid #334155;
     }
     .history-item.open .history-detail { display: block; }
+    .backup-bar {
+      display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap;
+    }
+    .btn-sub {
+      background: #334155; color: #f8fafc; border: 1px solid #475569; border-radius: 10px;
+      padding: 9px 14px; font-size: 0.85rem; font-weight: 700; cursor: pointer;
+    }
   </style>
 </head>
 <body>
@@ -115,6 +122,14 @@
 
   <h2>最近の履歴（タップで詳細）</h2>
   <div id="history-list"></div>
+
+  <h2>データ管理（バックアップ・復元）</h2>
+  <div class="backup-bar">
+    <button id="export-btn" class="btn-sub" type="button">JSONでバックアップ</button>
+    <button id="import-btn" class="btn-sub" type="button">JSONから復元</button>
+    <input id="import-file" type="file" accept="application/json" style="display:none;" />
+  </div>
+  <div id="backup-status" class="toast"></div>
 
   <script>
     const STORAGE_KEY = "hide_core_workout_history_v1";
@@ -254,6 +269,38 @@
       document.getElementById("save-status").textContent = `${today} の記録を保存しました！`;
     }
 
+    function handleExport() {
+      const history = loadHistory();
+      const blob = new Blob([JSON.stringify(history, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `workout-backup-${getTodayString()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      document.getElementById("backup-status").textContent = "バックアップファイルを保存しました！";
+    }
+
+    function handleImportFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (!Array.isArray(parsed)) throw new Error("形式が正しくありません");
+          saveHistory(parsed);
+          renderHistory();
+          renderChart();
+          document.getElementById("backup-status").textContent = `${parsed.length} 件の履歴を復元しました！`;
+        } catch {
+          document.getElementById("backup-status").textContent = "復元できませんでした。JSONファイルを確認してください。";
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = "";
+    }
+
     async function loadExercises() {
       const res = await fetch("./data/exercises.json");
       if (!res.ok) {
@@ -301,6 +348,11 @@
       renderHistory();
       renderChart();
       document.getElementById("save-btn").addEventListener("click", handleSave);
+      document.getElementById("export-btn").addEventListener("click", handleExport);
+      document.getElementById("import-btn").addEventListener("click", () => {
+        document.getElementById("import-file").click();
+      });
+      document.getElementById("import-file").addEventListener("change", handleImportFile);
     }
 
     loadExercises();
