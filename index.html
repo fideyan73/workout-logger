@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>体幹メニュー＆記録トラッカー</title>
+  <title>workout logger</title>
   <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#0f172a" />
   <style>
@@ -13,12 +13,13 @@
       background: #0f172a;
       color: #f8fafc;
       margin: 0;
-      padding: 20px 16px 48px;
-      max-width: 640px;
+      padding: 20px 16px 56px;
+      max-width: 680px;
       margin-inline: auto;
     }
     h1 { font-size: 1.25rem; margin: 0 0 12px; line-height: 1.4; }
     h2 { font-size: 1.05rem; margin: 28px 0 12px; color: #e2e8f0; }
+    h3 { font-size: 0.95rem; margin: 0 0 8px; color: #cbd5e1; }
     .summary-bar {
       position: sticky; top: 0; z-index: 10;
       background: #1e293b; border: 1px solid #334155; border-radius: 14px;
@@ -31,6 +32,34 @@
     .btn-save {
       background: #0ea5e9; color: #0f172a; border: none; border-radius: 10px;
       padding: 10px 16px; font-size: 0.9rem; font-weight: 700; cursor: pointer;
+    }
+    .panel {
+      background: #1e293b; border: 1px solid #334155; border-radius: 14px;
+      padding: 16px; margin-bottom: 16px;
+    }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .row + .row { margin-top: 10px; }
+    select, input[type="text"], textarea {
+      background: #0f172a; color: #f8fafc; border: 1px solid #475569;
+      border-radius: 10px; padding: 10px 12px; font-size: 0.9rem; width: 100%;
+    }
+    select { flex: 1 1 220px; }
+    textarea { min-height: 92px; resize: vertical; font-family: inherit; }
+    .btn-sub {
+      background: #334155; color: #f8fafc; border: 1px solid #475569; border-radius: 10px;
+      padding: 9px 14px; font-size: 0.85rem; font-weight: 700; cursor: pointer;
+    }
+    .btn-primary {
+      background: #38bdf8; color: #0f172a; border: none; border-radius: 10px;
+      padding: 9px 14px; font-size: 0.85rem; font-weight: 700; cursor: pointer;
+    }
+    .btn-adopt {
+      background: #22c55e; color: #052e16; border: none; border-radius: 8px;
+      padding: 6px 12px; font-size: 0.82rem; font-weight: 700; cursor: pointer;
+    }
+    .btn-delete {
+      background: #7f1d1d; color: #fecaca; border: 1px solid #991b1b; border-radius: 8px;
+      padding: 6px 12px; font-size: 0.82rem; font-weight: 700; cursor: pointer;
     }
     .chart-card {
       background: #1e293b; border: 1px solid #334155; border-radius: 14px;
@@ -63,7 +92,15 @@
       padding: 14px 16px; margin-bottom: 10px; transition: border-color 0.2s, background 0.2s;
     }
     .card.done { border-color: #22c55e; background: #142829; }
+    .card.draft { border-style: dashed; border-color: #f59e0b; background: #261f12; }
     .card-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .title-wrap { display: flex; align-items: center; gap: 10px; }
+    .icon-badge {
+      width: 36px; height: 36px; flex: 0 0 36px;
+      display: grid; place-items: center;
+      background: #0f172a; border: 1px solid #475569; border-radius: 10px;
+      color: #38bdf8;
+    }
     .title { font-weight: 700; font-size: 1rem; line-height: 1.35; }
     .btn-check {
       background: #334155; color: #f8fafc; border: 1px solid #475569; border-radius: 8px;
@@ -72,6 +109,7 @@
     .btn-check.checked { background: #22c55e; color: #052e16; border-color: #22c55e; }
     .meta { color: #94a3b8; font-size: 0.85rem; margin-top: 6px; }
     .tips { color: #cbd5e1; font-size: 0.85rem; margin-top: 8px; line-height: 1.45; }
+    .actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; align-items: center; }
     a { color: #38bdf8; text-decoration: none; font-size: 0.85rem; }
     .toast { margin-top: 8px; font-size: 0.85rem; color: #4ade80; min-height: 1.2em; }
     .history-empty { color: #94a3b8; font-size: 0.9rem; }
@@ -90,13 +128,7 @@
       border-top: 1px solid #334155;
     }
     .history-item.open .history-detail { display: block; }
-    .backup-bar {
-      display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap;
-    }
-    .btn-sub {
-      background: #334155; color: #f8fafc; border: 1px solid #475569; border-radius: 10px;
-      padding: 9px 14px; font-size: 0.85rem; font-weight: 700; cursor: pointer;
-    }
+    .backup-bar { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
   </style>
 </head>
 <body>
@@ -112,6 +144,34 @@
     <button id="save-btn" class="btn-save" type="button">今日の記録を保存</button>
   </div>
 
+  <div class="panel">
+    <h3>動画別メニュー管理</h3>
+    <div class="row">
+      <select id="program-select"></select>
+      <button id="reset-default-btn" class="btn-sub" type="button">初期JSONに戻す</button>
+    </div>
+    <div class="row">
+      <input id="yt-url-input" type="text" placeholder="YouTube URLを貼り付け（例: https://youtu.be/xxxx）" />
+    </div>
+    <div class="row">
+      <input id="program-title-input" type="text" placeholder="メニュー名（省略可）" />
+      <button id="switch-video-btn" class="btn-primary" type="button">この動画で開く</button>
+    </div>
+    <div class="row">
+      <textarea id="chapters-input" placeholder="概要欄やメモを貼り付け（例: 00:10 フロントプランク 45秒 / 01:25 サイドプランク）"></textarea>
+    </div>
+    <div class="row">
+      <button id="extract-btn" class="btn-primary" type="button">メニューごと抽出</button>
+      <button id="clear-draft-btn" class="btn-sub" type="button">候補をクリア</button>
+    </div>
+    <div id="extractor-status" class="toast"></div>
+  </div>
+
+  <div id="draft-section" style="display:none;">
+    <h2>抽出候補（採用するか、削除してください）</h2>
+    <div id="draft-list"></div>
+  </div>
+
   <div class="chart-card">
     <div class="chart-title">
       <span>直近7日間の達成数</span>
@@ -120,6 +180,7 @@
     <div id="bar-chart" class="bar-chart"></div>
   </div>
 
+  <h2>採用済みメニュー</h2>
   <div id="list"></div>
 
   <h2>最近の履歴（タップで詳細）</h2>
@@ -134,10 +195,63 @@
   <div id="backup-status" class="toast"></div>
 
   <script>
-    const STORAGE_KEY = "hide_core_workout_history_v1";
-    let exercisesData = [];
-    let exerciseNameMap = new Map();
+    const PROGRAMS_KEY = "hide_core_workout_programs_v1";
+    const ACTIVE_ID_KEY = "hide_core_workout_active_id_v1";
+    const HISTORY_KEY = "hide_core_workout_history_v2";
+
+    let defaultSourceUrl = "https://youtu.be/xvoF9VSHpZM";
+    let programs = [];
+    let activeProgramId = "default";
+    let draftExercises = [];
     let completedIds = new Set();
+
+    const ICONS = {
+      plank: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="18" x2="21" y2="18"/><line x1="5" y1="14" x2="19" y2="14"/><circle cx="19" cy="11" r="2"/></svg>`,
+      "side-plank": `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="19" x2="21" y2="19"/><path d="M7 19L17 10"/><circle cx="18" cy="7" r="2"/></svg>`,
+      "bird-dog": `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 15h12"/><path d="M6 15v4M18 15v4M18 15l3-3M6 15L2 12"/><circle cx="19" cy="9" r="2"/></svg>`,
+      "dead-bug": `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="19" x2="21" y2="19"/><path d="M7 16l4-5 6 5"/><circle cx="6" cy="15" r="2"/></svg>`,
+      bridge: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 18c2-8 14-8 16 0"/><circle cx="5" cy="17" r="2"/></svg>`,
+      "single-bridge": `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 18c3-9 10-9 13 0"/><line x1="17" y1="18" x2="21" y2="11"/></svg>`,
+      climber: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="19" x2="21" y2="19"/><path d="M6 19l5-6 4 6"/><circle cx="18" cy="11" r="2"/></svg>`,
+      superman: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 14c5-4 13-4 18 0"/><circle cx="20" cy="11" r="2"/></svg>`,
+      hollow: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12c4 6 12 6 16 0"/><circle cx="5" cy="9" r="2"/></svg>`
+    };
+
+    function renderIcon(iconKey) {
+      return ICONS[iconKey] || ICONS.plank;
+    }
+
+    function inferIconKey(name) {
+      const n = (name || "").toLowerCase();
+      if (n.includes("サイド")) return "side-plank";
+      if (n.includes("バード") || n.includes("bird")) return "bird-dog";
+      if (n.includes("デッド") || n.includes("dead")) return "dead-bug";
+      if (n.includes("シングル") || n.includes("片脚")) return "single-bridge";
+      if (n.includes("ブリッジ") || n.includes("bridge")) return "bridge";
+      if (n.includes("クライマー") || n.includes("climber")) return "climber";
+      if (n.includes("スーパー") || n.includes("バック")) return "superman";
+      if (n.includes("ホロー") || n.includes("hollow")) return "hollow";
+      return "plank";
+    }
+
+    function extractVideoId(url) {
+      if (!url) return "";
+      const trimmed = url.trim();
+      const shortMatch = trimmed.match(/youtu\.be\/([A-Za-z0-9_-]{6,})/);
+      if (shortMatch) return shortMatch[1];
+      const watchMatch = trimmed.match(/[?&]v=([A-Za-z0-9_-]{6,})/);
+      if (watchMatch) return watchMatch[1];
+      const shortsMatch = trimmed.match(/shorts\/([A-Za-z0-9_-]{6,})/);
+      if (shortsMatch) return shortsMatch[1];
+      return "";
+    }
+
+    function buildWatchUrl(url, startSec) {
+      const id = extractVideoId(url);
+      const base = id ? `https://youtu.be/${id}` : (url || defaultSourceUrl);
+      const sep = base.includes("?") ? "&" : "?";
+      return `${base}${sep}t=${Number(startSec || 0)}s`;
+    }
 
     function formatDate(d) {
       const y = d.getFullYear();
@@ -150,9 +264,23 @@
       return formatDate(new Date());
     }
 
+    function loadPrograms() {
+      try {
+        const raw = localStorage.getItem(PROGRAMS_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function savePrograms() {
+      localStorage.setItem(PROGRAMS_KEY, JSON.stringify(programs));
+      localStorage.setItem(ACTIVE_ID_KEY, activeProgramId);
+    }
+
     function loadHistory() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = localStorage.getItem(HISTORY_KEY);
         return raw ? JSON.parse(raw) : [];
       } catch {
         return [];
@@ -160,19 +288,39 @@
     }
 
     function saveHistory(history) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+    }
+
+    function getActiveProgram() {
+      return programs.find((p) => p.id === activeProgramId) || programs[0];
     }
 
     function updateProgress() {
+      const prog = getActiveProgram();
+      const total = prog ? prog.exercises.length : 0;
       document.getElementById("done-count").textContent = completedIds.size;
-      document.getElementById("total-count").textContent = exercisesData.length;
+      document.getElementById("total-count").textContent = total;
+    }
+
+    function renderProgramSelect() {
+      const sel = document.getElementById("program-select");
+      sel.innerHTML = programs
+        .map((p) => `<option value="${p.id}" ${p.id === activeProgramId ? "selected" : ""}>${p.title}</option>`)
+        .join("");
+      const prog = getActiveProgram();
+      if (prog) {
+        document.getElementById("program-title").textContent = prog.title;
+        document.getElementById("yt-url-input").value = prog.sourceUrl || "";
+        document.getElementById("program-title-input").value = prog.title || "";
+      }
     }
 
     function renderChart() {
       const chartEl = document.getElementById("bar-chart");
-      const history = loadHistory();
+      const prog = getActiveProgram();
+      const total = (prog && prog.exercises.length) || 1;
+      const history = loadHistory().filter((h) => h.programId === activeProgramId);
       const historyMap = new Map(history.map((h) => [h.date, h]));
-      const total = exercisesData.length || 10;
       const todayStr = getTodayString();
 
       const days = [];
@@ -200,12 +348,54 @@
       chartEl.innerHTML = days.join("");
     }
 
-    function toggleExercise(id) {
-      if (completedIds.has(id)) {
-        completedIds.delete(id);
-      } else {
-        completedIds.add(id);
+    function renderExercises() {
+      const prog = getActiveProgram();
+      const listEl = document.getElementById("list");
+      if (!prog) {
+        listEl.innerHTML = `<div class="history-empty">メニューがありません。</div>`;
+        return;
       }
+      const todayRecord = loadHistory().find(
+        (h) => h.date === getTodayString() && h.programId === activeProgramId
+      );
+      completedIds = new Set(todayRecord && Array.isArray(todayRecord.completedIds) ? todayRecord.completedIds : []);
+
+      listEl.innerHTML = prog.exercises
+        .map((ex, idx) => {
+          const isDone = completedIds.has(ex.id);
+          const ytUrl = buildWatchUrl(prog.sourceUrl, ex.startSec);
+          return `
+            <div class="card ${isDone ? "done" : ""}" id="card-${ex.id}">
+              <div class="card-header">
+                <div class="title-wrap">
+                  <div class="icon-badge">${renderIcon(ex.iconKey)}</div>
+                  <div class="title">${idx + 1}. ${ex.name}</div>
+                </div>
+                <button
+                  type="button"
+                  id="btn-${ex.id}"
+                  class="btn-check ${isDone ? "checked" : ""}"
+                  onclick="toggleExercise('${ex.id}')"
+                >${isDone ? "完了 ✓" : "完了にする"}</button>
+              </div>
+              <div class="meta">${ex.muscleGroup || "体幹"} / ${ex.defaultValue}${ex.unit} × ${ex.sets}セット（休憩 ${ex.restSec}秒）</div>
+              ${ex.tips ? `<div class="tips">${ex.tips}</div>` : ""}
+              <div class="actions">
+                <a href="${ytUrl}" target="_blank" rel="noopener noreferrer">該当シーンを再生（${ex.startSec}秒〜）</a>
+                <button type="button" class="btn-delete" onclick="deleteAdoptedExercise('${ex.id}')">削除</button>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+
+      updateProgress();
+    }
+
+    function toggleExercise(id) {
+      if (completedIds.has(id)) completedIds.delete(id);
+      else completedIds.add(id);
+
       const card = document.getElementById(`card-${id}`);
       const btn = document.getElementById(`btn-${id}`);
       if (card && btn) {
@@ -218,6 +408,166 @@
       document.getElementById("save-status").textContent = "";
     }
 
+    function deleteAdoptedExercise(id) {
+      const prog = getActiveProgram();
+      if (!prog) return;
+      prog.exercises = prog.exercises.filter((ex) => ex.id !== id);
+      completedIds.delete(id);
+      savePrograms();
+      renderExercises();
+      renderChart();
+    }
+
+    function renderDrafts() {
+      const section = document.getElementById("draft-section");
+      const list = document.getElementById("draft-list");
+      if (draftExercises.length === 0) {
+        section.style.display = "none";
+        list.innerHTML = "";
+        return;
+      }
+      section.style.display = "block";
+      const prog = getActiveProgram();
+      list.innerHTML = draftExercises
+        .map((ex, idx) => {
+          const ytUrl = buildWatchUrl(prog ? prog.sourceUrl : defaultSourceUrl, ex.startSec);
+          return `
+            <div class="card draft">
+              <div class="card-header">
+                <div class="title-wrap">
+                  <div class="icon-badge">${renderIcon(ex.iconKey)}</div>
+                  <div class="title">候補${idx + 1}. ${ex.name}</div>
+                </div>
+                <div class="row" style="margin:0;">
+                  <button type="button" class="btn-adopt" onclick="adoptDraft(${idx})">採用</button>
+                  <button type="button" class="btn-delete" onclick="removeDraft(${idx})">削除</button>
+                </div>
+              </div>
+              <div class="meta">${ex.defaultValue}${ex.unit} × ${ex.sets}セット / 開始 ${ex.startSec}秒</div>
+              <div class="actions">
+                <a href="${ytUrl}" target="_blank" rel="noopener noreferrer">シーン確認（${ex.startSec}秒〜）</a>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function adoptDraft(index) {
+      const prog = getActiveProgram();
+      const item = draftExercises[index];
+      if (!prog || !item) return;
+      prog.exercises.push({
+        ...item,
+        id: `${item.id}-${Date.now()}-${index}`
+      });
+      draftExercises.splice(index, 1);
+      savePrograms();
+      renderDrafts();
+      renderExercises();
+      renderChart();
+      document.getElementById("extractor-status").textContent = `「${item.name}」を採用しました！`;
+    }
+
+    function removeDraft(index) {
+      const item = draftExercises[index];
+      draftExercises.splice(index, 1);
+      renderDrafts();
+      if (item) {
+        document.getElementById("extractor-status").textContent = `「${item.name}」を削除しました。`;
+      }
+    }
+
+    function parseChapters(text) {
+      const lines = text
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+
+      const results = [];
+      lines.forEach((line, idx) => {
+        const timeMatch = line.match(/(?:(\d+):)?(\d{1,2}):(\d{2})/);
+        let startSec = 0;
+        if (timeMatch) {
+          const h = Number(timeMatch[1] || 0);
+          const m = Number(timeMatch[2] || 0);
+          const s = Number(timeMatch[3] || 0);
+          startSec = h * 3600 + m * 60 + s;
+        }
+        const secMatch = line.match(/(\d+)\s*秒/);
+        const repMatch = line.match(/(\d+)\s*回/);
+        let defaultValue = 30;
+        let unit = "秒";
+        if (secMatch) {
+          defaultValue = Number(secMatch[1]);
+          unit = "秒";
+        } else if (repMatch) {
+          defaultValue = Number(repMatch[1]);
+          unit = "回";
+        }
+        const cleanedName = line
+          .replace(/(?:(\d+):)?(\d{1,2}):(\d{2})/g, "")
+          .replace(/[-–—|・•]+/g, " ")
+          .replace(/\s+/g, " ")
+          .trim() || `メニュー ${idx + 1}`;
+
+        results.push({
+          id: `draft-${idx}`,
+          name: cleanedName,
+          muscleGroup: "動画抽出",
+          defaultValue,
+          unit,
+          sets: 2,
+          restSec: 15,
+          startSec,
+          iconKey: inferIconKey(cleanedName),
+          tips: "概要欄・メモから抽出"
+        });
+      });
+      return results;
+    }
+
+    function handleSwitchVideo() {
+      const rawUrl = document.getElementById("yt-url-input").value.trim();
+      const customTitle = document.getElementById("program-title-input").value.trim();
+      const vid = extractVideoId(rawUrl);
+      const id = vid ? `yt-${vid}` : `custom-${Date.now()}`;
+
+      let existing = programs.find((p) => p.id === id);
+      if (!existing) {
+        existing = {
+          id,
+          title: customTitle || (vid ? `YouTube (${vid})` : "カスタム動画メニュー"),
+          sourceUrl: rawUrl || defaultSourceUrl,
+          exercises: []
+        };
+        programs.unshift(existing);
+      } else {
+        if (rawUrl) existing.sourceUrl = rawUrl;
+        if (customTitle) existing.title = customTitle;
+      }
+
+      activeProgramId = existing.id;
+      savePrograms();
+      renderProgramSelect();
+      renderExercises();
+      renderHistory();
+      renderChart();
+      document.getElementById("extractor-status").textContent = `「${existing.title}」に切り替えました。`;
+    }
+
+    function handleExtract() {
+      const text = document.getElementById("chapters-input").value;
+      const parsed = parseChapters(text);
+      if (parsed.length === 0) {
+        document.getElementById("extractor-status").textContent = "抽出できる行が見つかりませんでした。00:10 種目名 の形式で貼ってみてください。";
+        return;
+      }
+      draftExercises = parsed;
+      renderDrafts();
+      document.getElementById("extractor-status").textContent = `${parsed.length} 件を抽出しました。採用か削除を選んでください。`;
+    }
+
     function toggleHistoryItem(index) {
       const el = document.getElementById(`history-item-${index}`);
       if (el) el.classList.toggle("open");
@@ -225,15 +575,17 @@
 
     function renderHistory() {
       const historyEl = document.getElementById("history-list");
-      const history = loadHistory();
+      const prog = getActiveProgram();
+      const nameMap = new Map((prog ? prog.exercises : []).map((ex, i) => [ex.id, `${i + 1}. ${ex.name}`]));
+      const history = loadHistory().filter((h) => h.programId === activeProgramId);
+
       if (history.length === 0) {
-        historyEl.innerHTML = `<div class="history-empty">まだ記録がありません。種目にチェックを入れて保存してみてください。</div>`;
+        historyEl.innerHTML = `<div class="history-empty">この動画の記録はまだありません。</div>`;
         return;
       }
       historyEl.innerHTML = history
         .map((item, idx) => {
-          const names = (item.completedIds || [])
-            .map((id) => exerciseNameMap.get(id) || id);
+          const names = (item.completedIds || []).map((id) => nameMap.get(id) || id);
           const detailText = names.length > 0 ? names.join(" / ") : "完了種目なし";
           return `
             <div class="history-item" id="history-item-${idx}">
@@ -249,21 +601,21 @@
     }
 
     function handleSave() {
+      const prog = getActiveProgram();
+      if (!prog) return;
       const today = getTodayString();
       const history = loadHistory();
       const entry = {
         date: today,
+        programId: activeProgramId,
         doneCount: completedIds.size,
-        totalCount: exercisesData.length,
+        totalCount: prog.exercises.length,
         completedIds: Array.from(completedIds)
       };
 
-      const existingIndex = history.findIndex((h) => h.date === today);
-      if (existingIndex >= 0) {
-        history[existingIndex] = entry;
-      } else {
-        history.unshift(entry);
-      }
+      const existingIndex = history.findIndex((h) => h.date === today && h.programId === activeProgramId);
+      if (existingIndex >= 0) history[existingIndex] = entry;
+      else history.unshift(entry);
 
       saveHistory(history);
       renderHistory();
@@ -272,8 +624,8 @@
     }
 
     function handleExport() {
-      const history = loadHistory();
-      const blob = new Blob([JSON.stringify(history, null, 2)], { type: "application/json" });
+      const payload = { programs, history: loadHistory() };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -290,65 +642,88 @@
       reader.onload = () => {
         try {
           const parsed = JSON.parse(reader.result);
-          if (!Array.isArray(parsed)) throw new Error("形式が正しくありません");
-          saveHistory(parsed);
+          if (Array.isArray(parsed.programs)) {
+            programs = parsed.programs;
+            activeProgramId = programs[0] ? programs[0].id : "default";
+            savePrograms();
+          }
+          if (Array.isArray(parsed.history)) {
+            saveHistory(parsed.history);
+          }
+          renderProgramSelect();
+          renderExercises();
           renderHistory();
           renderChart();
-          document.getElementById("backup-status").textContent = `${parsed.length} 件の履歴を復元しました！`;
+          document.getElementById("backup-status").textContent = "復元しました！";
         } catch {
-          document.getElementById("backup-status").textContent = "復元できませんでした。JSONファイルを確認してください。";
+          document.getElementById("backup-status").textContent = "復元できませんでした。JSON形式を確認してください。";
         }
       };
       reader.readAsText(file);
       event.target.value = "";
     }
 
-    async function loadExercises() {
-      const res = await fetch("./data/exercises.json");
-      if (!res.ok) {
-        document.getElementById("program-title").textContent = "exercises.json の読み込みに失敗しました";
-        return;
+    async function loadInitialData() {
+      let defaultProgram = {
+        id: "default",
+        title: "箱根駅伝ランナー流 10分体幹メニュー",
+        sourceUrl: defaultSourceUrl,
+        exercises: []
+      };
+      try {
+        const res = await fetch("./data/exercises.json");
+        if (res.ok) {
+          const data = await res.json();
+          defaultSourceUrl = (data.source && data.source.url) || defaultSourceUrl;
+          defaultProgram = {
+            id: "default",
+            title: data.title || defaultProgram.title,
+            sourceUrl: defaultSourceUrl,
+            exercises: Array.isArray(data.exercises) ? data.exercises : []
+          };
+        }
+      } catch {}
+
+      const stored = loadPrograms();
+      if (stored.length > 0) {
+        programs = stored;
+        const savedActive = localStorage.getItem(ACTIVE_ID_KEY);
+        activeProgramId = programs.some((p) => p.id === savedActive) ? savedActive : programs[0].id;
+      } else {
+        programs = [defaultProgram];
+        activeProgramId = defaultProgram.id;
+        savePrograms();
       }
-      const data = await res.json();
-      exercisesData = data.exercises;
-      exerciseNameMap = new Map(exercisesData.map((ex) => [ex.id, `${ex.order}. ${ex.name}`]));
-      document.getElementById("program-title").textContent = data.title;
 
-      const today = getTodayString();
-      const todayRecord = loadHistory().find((h) => h.date === today);
-      if (todayRecord && Array.isArray(todayRecord.completedIds)) {
-        completedIds = new Set(todayRecord.completedIds);
-      }
-
-      const listEl = document.getElementById("list");
-      listEl.innerHTML = exercisesData
-        .map((ex) => {
-          const ytUrl = `${data.source.url}&t=${ex.startSec}s`;
-          const isDone = completedIds.has(ex.id);
-          return `
-            <div class="card ${isDone ? "done" : ""}" id="card-${ex.id}">
-              <div class="card-header">
-                <div class="title">${ex.order}. ${ex.name}</div>
-                <button
-                  type="button"
-                  id="btn-${ex.id}"
-                  class="btn-check ${isDone ? "checked" : ""}"
-                  onclick="toggleExercise('${ex.id}')"
-                >${isDone ? "完了 ✓" : "完了にする"}</button>
-              </div>
-              <div class="meta">${ex.muscleGroup} / ${ex.defaultValue}${ex.unit} × ${ex.sets}セット（休憩 ${ex.restSec}秒）</div>
-              <div class="tips">${ex.tips}</div>
-              <div style="margin-top:8px;">
-                <a href="${ytUrl}" target="_blank" rel="noopener noreferrer">該当シーンを再生（${ex.startSec}秒〜）</a>
-              </div>
-            </div>
-          `;
-        })
-        .join("");
-
-      updateProgress();
+      renderProgramSelect();
+      renderExercises();
       renderHistory();
       renderChart();
+
+      document.getElementById("program-select").addEventListener("change", (e) => {
+        activeProgramId = e.target.value;
+        savePrograms();
+        renderProgramSelect();
+        renderExercises();
+        renderHistory();
+        renderChart();
+      });
+      document.getElementById("reset-default-btn").addEventListener("click", () => {
+        if (!programs.some((p) => p.id === defaultProgram.id)) programs.push(defaultProgram);
+        activeProgramId = defaultProgram.id;
+        savePrograms();
+        renderProgramSelect();
+        renderExercises();
+        renderHistory();
+        renderChart();
+      });
+      document.getElementById("switch-video-btn").addEventListener("click", handleSwitchVideo);
+      document.getElementById("extract-btn").addEventListener("click", handleExtract);
+      document.getElementById("clear-draft-btn").addEventListener("click", () => {
+        draftExercises = [];
+        renderDrafts();
+        document.getElementById("extractor-status").textContent = "";
+      });
       document.getElementById("save-btn").addEventListener("click", handleSave);
       document.getElementById("export-btn").addEventListener("click", handleExport);
       document.getElementById("import-btn").addEventListener("click", () => {
@@ -357,7 +732,7 @@
       document.getElementById("import-file").addEventListener("change", handleImportFile);
     }
 
-    loadExercises();
+    loadInitialData();
 
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
