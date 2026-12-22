@@ -1,9 +1,11 @@
-const CACHE_NAME = "workout-logger-v1";
+const CACHE_NAME = "workout-logger-v2";
 const ASSETS = [
   "./",
   "./index.html",
   "./manifest.json",
-  "./data/exercises.json"
+  "./data/exercises.json",
+  "./icon-192.png",
+  "./icon-512.png"
 ];
 
 self.addEventListener("install", (event) => {
